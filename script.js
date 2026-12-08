@@ -1,535 +1,368 @@
-// ========================================
-// LUXURY REAL ESTATE - JAVASCRIPT
-// Gulf Countries Edition
-// ========================================
+"use strict";
 
-// ========== INITIALIZATION ==========
-document.addEventListener('DOMContentLoaded', function() {
-    initNavbar();
-    initFilters();
-    initModal();
-    initForms();
-    initScrollAnimations();
-    initAOS();
+const neighborhoods = {
+    "west-lake-hills": {
+        name: "West Lake Hills",
+        description: "Winding roads, limestone ridges, and leafy lots give West Lake Hills its Hill Country feel, just across the river from central Austin."
+    },
+    "east-austin": {
+        name: "East Austin",
+        description: "Bungalows, newer homes, coffee shops, and restaurants share the streets east of I-35. The South Walnut Creek Trail is a short ride away."
+    },
+    downtown: {
+        name: "Downtown Austin",
+        description: "High-rise homes put the city center, the music venues around Red River, and the Lady Bird Lake trail within easy reach."
+    }
+};
+
+const photos = {
+    terrace: { file: "terrace", alt: "White limestone home with a black roof on a landscaped lot" },
+    bungalow: { file: "bungalow", alt: "Green craftsman bungalow with a covered front porch" },
+    condo: { file: "condo", alt: "High-rise living room with windows overlooking Austin" },
+    hero: { file: "hero", alt: "Hill Country home with broad windows and a native garden" },
+    interior: { file: "interior", alt: "Illustrative kitchen with an oak finish and a large island" },
+    austin: { file: "austin", alt: "Illustrative view of the Austin skyline across Lady Bird Lake" }
+};
+
+const listings = [
+    {
+        id: "oak-terrace", name: "The Oak Terrace", location: "west-lake-hills", type: "house",
+        category: "sale", price: 1475000, beds: 4, baths: 3, area: 3120, images: [photos.terrace, photos.interior],
+        description: "A limestone home with a covered entry, a generous gathering space, and a shaded outdoor living area. The flexible floor plan includes a room for working from home."
+    },
+    {
+        id: "juniper-bungalow", name: "Juniper Bungalow", location: "east-austin", type: "house",
+        category: "sale", price: 685000, beds: 3, baths: 2, area: 1540, images: [photos.bungalow, photos.interior],
+        description: "An East Austin Craftsman with a broad front porch, a renovated kitchen, and space for a garden. The single-story layout keeps the living spaces and bedrooms on one level."
+    },
+    {
+        id: "lakeside-loft", name: "The Lakeside Loft", location: "downtown", type: "condo",
+        category: "rent", price: 3450, beds: 2, baths: 2, area: 1260, images: [photos.condo, photos.austin],
+        description: "A downtown condo with an open living area, high-floor views, and access to the Lady Bird Lake trail. Ask about parking, utilities, and lease terms when planning your tour."
+    },
+    {
+        id: "cedar-ridge", name: "Cedar Ridge House", location: "west-lake-hills", type: "house",
+        category: "new", price: 1825000, beds: 4, baths: 4, area: 3450, images: [photos.hero, photos.interior],
+        description: "A new Hill Country home concept centered on indoor-outdoor living. Ask about the build schedule, floor plans, and which finishes are available to select."
+    },
+    {
+        id: "garden-court", name: "Garden Court Townhome", location: "east-austin", type: "townhome",
+        category: "new", price: 795000, beds: 3, baths: 3, area: 1860, images: [photos.interior, photos.austin],
+        description: "A new townhome concept with an open kitchen and flexible guest space. Ask about the included finish package, outdoor space, and any association dues."
+    },
+    {
+        id: "east-porch", name: "East Porch Cottage", location: "east-austin", type: "house",
+        category: "rent", price: 2650, beds: 2, baths: 1, area: 1080, images: [photos.bungalow, photos.interior],
+        description: "A compact East Austin rental with a front porch and two bedrooms. Ask about pet terms, deposits, and the earliest available move-in date."
+    }
+];
+
+const categoryLabels = { sale: "For sale", rent: "For rent", new: "New build" };
+const priceRanges = {
+    "sale-entry": { rental: false, min: 0, max: 750000 },
+    "sale-mid": { rental: false, min: 750000, max: 1500000 },
+    "sale-premium": { rental: false, min: 1500000, max: Infinity },
+    "rent-entry": { rental: true, min: 0, max: 3000 },
+    "rent-premium": { rental: true, min: 3000, max: Infinity }
+};
+const currency = new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", maximumFractionDigits: 0
+});
+const numbers = new Intl.NumberFormat("en-US");
+
+const searchForm = document.querySelector("#property-search");
+const locationFilter = document.querySelector("#location-filter");
+const typeFilter = document.querySelector("#type-filter");
+const priceFilter = document.querySelector("#price-filter");
+const categoryButtons = document.querySelectorAll("[data-category]");
+const listingGrid = document.querySelector("#listing-grid");
+const resultCount = document.querySelector("#result-count");
+const showAll = document.querySelector("#show-all");
+const clearFilters = document.querySelector("#clear-filters");
+const emptyState = document.querySelector("#empty-state");
+const propertyDialog = document.querySelector("#property-dialog");
+const propertyDetail = document.querySelector("#property-detail");
+const bookingDialog = document.querySelector("#booking-dialog");
+const bookingForm = document.querySelector("#booking-form");
+const bookingProperty = document.querySelector("#booking-property");
+const contactForm = document.querySelector("#contact-form");
+const menuToggle = document.querySelector(".menu-toggle");
+const siteNav = document.querySelector("#site-nav");
+
+let category = "all";
+let expanded = false;
+let selectedNeighborhood = "west-lake-hills";
+let returnAfterBooking;
+
+function priceLabel(listing) {
+    return currency.format(listing.price) + (listing.category === "rent" ? " / mo" : "");
+}
+
+function listingFacts(listing) {
+    const bathLabel = listing.baths === 1 ? "bath" : "baths";
+    return `<span>${listing.beds} beds</span><span>${listing.baths} ${bathLabel}</span><span>${numbers.format(listing.area)} sq ft</span>`;
+}
+
+function listingCard(listing) {
+    const photo = listing.images[0];
+    return `
+        <article class="listing-card">
+            <div class="listing-image">
+                <img src="assets/${photo.file}.jpg" alt="${photo.alt}" width="1200" height="800" loading="lazy">
+                <span class="badge" data-kind="${listing.category}">${categoryLabels[listing.category]}</span>
+            </div>
+            <div class="listing-body">
+                <p class="listing-price">${priceLabel(listing)}</p>
+                <h3>${listing.name}</h3>
+                <p class="listing-location">${neighborhoods[listing.location].name}, TX</p>
+                <p class="listing-facts">${listingFacts(listing)}</p>
+                <button type="button" class="button button-outline" data-listing="${listing.id}" aria-label="View details for ${listing.name}">View details <span aria-hidden="true">↗</span></button>
+            </div>
+        </article>`;
+}
+
+function renderListings() {
+    const range = priceRanges[priceFilter.value];
+    const location = locationFilter.value;
+    const type = typeFilter.value;
+    const filtered = category !== "all" || Boolean(location || type || range);
+    const matches = listings.filter(listing => {
+        const matchesPrice = !range || ((listing.category === "rent") === range.rental &&
+            listing.price >= range.min && listing.price < range.max);
+        return matchesPrice && (category === "all" || category === listing.category) &&
+            (!location || location === listing.location) && (!type || type === listing.type);
+    });
+    const visible = filtered || expanded ? matches : matches.slice(0, 3);
+
+    listingGrid.innerHTML = visible.map(listingCard).join("");
+    emptyState.hidden = matches.length !== 0;
+    showAll.hidden = filtered || expanded || matches.length <= visible.length;
+    clearFilters.hidden = !filtered || matches.length === 0;
+    resultCount.textContent = visible.length === matches.length
+        ? `${matches.length} ${matches.length === 1 ? "home" : "homes"} found.`
+        : `Showing ${visible.length} of ${matches.length} homes.`;
+    categoryButtons.forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.category === category));
+    });
+}
+
+function scrollToListings() {
+    const title = document.querySelector("#properties-heading");
+    title.focus({ preventScroll: true });
+    document.querySelector("#properties").scrollIntoView({ block: "start" });
+}
+
+searchForm.addEventListener("submit", event => {
+    event.preventDefault();
+    category = "all";
+    expanded = true;
+    renderListings();
+    scrollToListings();
 });
 
-// ========== AOS ANIMATION LIBRARY ==========
-function initAOS() {
-    // Detect mobile device
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    
-    AOS.init({
-        duration: isMobile ? 600 : 1000,
-        once: true,
-        offset: isMobile ? 50 : 100,
-        easing: 'ease-out-cubic',
-        disable: false, // Enable on all devices
-        startEvent: 'DOMContentLoaded',
-        throttleDelay: 99,
-        debounceDelay: 50
-    });
-}
-
-// ========== NAVBAR FUNCTIONALITY ==========
-function initNavbar() {
-    const navbar = document.getElementById('navbar');
-    const hamburger = document.getElementById('hamburger');
-    const navMenu = document.getElementById('navMenu');
-    const navLinks = document.querySelectorAll('.nav-link');
-    
-    // Navbar scroll effect
-    window.addEventListener('scroll', function() {
-        if (window.scrollY > 100) {
-            navbar.classList.add('scrolled');
-        } else {
-            navbar.classList.remove('scrolled');
+categoryButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        category = button.dataset.category;
+        expanded = true;
+        const range = priceRanges[priceFilter.value];
+        if (range && category !== "all" && range.rental !== (category === "rent")) {
+            priceFilter.value = "";
         }
-    });
-    
-    // Mobile menu toggle
-    hamburger.addEventListener('click', function() {
-        hamburger.classList.toggle('active');
-        navMenu.classList.toggle('active');
-    });
-    
-    // Close menu when clicking on a link
-    navLinks.forEach(link => {
-        link.addEventListener('click', function() {
-            hamburger.classList.remove('active');
-            navMenu.classList.remove('active');
-        });
-    });
-    
-    // Active link on scroll
-    const sections = document.querySelectorAll('section[id]');
-    
-    window.addEventListener('scroll', function() {
-        let scrollY = window.pageYOffset;
-        
-        sections.forEach(section => {
-            const sectionHeight = section.offsetHeight;
-            const sectionTop = section.offsetTop - 150;
-            const sectionId = section.getAttribute('id');
-            
-            if (scrollY > sectionTop && scrollY <= sectionTop + sectionHeight) {
-                navLinks.forEach(link => {
-                    link.classList.remove('active');
-                    if (link.getAttribute('href') === `#${sectionId}`) {
-                        link.classList.add('active');
-                    }
-                });
-            }
-        });
-    });
-    
-    // Smooth scroll for anchor links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function(e) {
-            const href = this.getAttribute('href');
-            if (href !== '#' && href !== '') {
-                e.preventDefault();
-                const target = document.querySelector(href);
-                if (target) {
-                    const offsetTop = target.offsetTop - 80;
-                    window.scrollTo({
-                        top: offsetTop,
-                        behavior: 'smooth'
-                    });
-                }
-            }
-        });
-    });
-}
-
-// ========== PROPERTY FILTERS ==========
-function initFilters() {
-    const filterBtns = document.querySelectorAll('.filter-btn');
-    const propertyCards = document.querySelectorAll('.property-card');
-    const locationFilter = document.getElementById('locationFilter');
-    const priceFilter = document.getElementById('priceFilter');
-    const typeFilter = document.getElementById('typeFilter');
-    
-    // Category filter buttons
-    filterBtns.forEach(btn => {
-        btn.addEventListener('click', function() {
-            // Remove active class from all buttons
-            filterBtns.forEach(b => b.classList.remove('active'));
-            // Add active class to clicked button
-            this.classList.add('active');
-            
-            const filterValue = this.getAttribute('data-filter');
-            
-            propertyCards.forEach(card => {
-                if (filterValue === 'all') {
-                    card.style.display = 'block';
-                    setTimeout(() => {
-                        card.style.opacity = '1';
-                        card.style.transform = 'translateY(0)';
-                    }, 10);
-                } else {
-                    const cardCategory = card.getAttribute('data-category');
-                    if (cardCategory === filterValue) {
-                        card.style.display = 'block';
-                        setTimeout(() => {
-                            card.style.opacity = '1';
-                            card.style.transform = 'translateY(0)';
-                        }, 10);
-                    } else {
-                        card.style.opacity = '0';
-                        card.style.transform = 'translateY(20px)';
-                        setTimeout(() => {
-                            card.style.display = 'none';
-                        }, 300);
-                    }
-                }
-            });
-        });
-    });
-    
-    // Dropdown filters (for demonstration - can be enhanced)
-    if (locationFilter) {
-        locationFilter.addEventListener('change', function() {
-            console.log('Location filter changed:', this.value);
-            // Add filtering logic here
-        });
-    }
-    
-    if (priceFilter) {
-        priceFilter.addEventListener('change', function() {
-            console.log('Price filter changed:', this.value);
-            // Add filtering logic here
-        });
-    }
-    
-    if (typeFilter) {
-        typeFilter.addEventListener('change', function() {
-            console.log('Type filter changed:', this.value);
-            // Add filtering logic here
-        });
-    }
-    
-    // Location cards interaction
-    const locationCards = document.querySelectorAll('.location-card');
-    locationCards.forEach(card => {
-        card.addEventListener('click', function() {
-            locationCards.forEach(c => c.classList.remove('active'));
-            this.classList.add('active');
-            
-            const location = this.getAttribute('data-location');
-            console.log('Selected location:', location);
-            // You can add map interaction here
-        });
-    });
-}
-
-// ========== MODAL FUNCTIONALITY ==========
-function initModal() {
-    const bookViewingBtn = document.getElementById('bookViewingBtn');
-    const bookingModal = document.getElementById('bookingModal');
-    const closeModal = document.getElementById('closeModal');
-    
-    // Open modal
-    if (bookViewingBtn) {
-        bookViewingBtn.addEventListener('click', function() {
-            bookingModal.classList.add('active');
-            document.body.style.overflow = 'hidden';
-        });
-    }
-    
-    // Close modal
-    if (closeModal) {
-        closeModal.addEventListener('click', function() {
-            bookingModal.classList.remove('active');
-            document.body.style.overflow = 'auto';
-        });
-    }
-    
-    // Close modal when clicking outside
-    if (bookingModal) {
-        bookingModal.addEventListener('click', function(e) {
-            if (e.target === bookingModal) {
-                bookingModal.classList.remove('active');
-                document.body.style.overflow = 'auto';
-            }
-        });
-    }
-    
-    // Close modal with ESC key
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && bookingModal.classList.contains('active')) {
-            bookingModal.classList.remove('active');
-            document.body.style.overflow = 'auto';
-        }
-    });
-}
-
-// ========== FORM HANDLING ==========
-function initForms() {
-    const contactForm = document.getElementById('contactForm');
-    const bookingForm = document.getElementById('bookingForm');
-    const successMessage = document.getElementById('successMessage');
-    
-    // Contact form submission
-    if (contactForm) {
-        contactForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            // Get form data
-            const formData = {
-                firstName: document.getElementById('firstName').value,
-                lastName: document.getElementById('lastName').value,
-                email: document.getElementById('email').value,
-                phone: document.getElementById('phone').value,
-                propertyType: document.getElementById('propertyType').value,
-                message: document.getElementById('message').value
-            };
-            
-            console.log('Contact form submitted:', formData);
-            
-            // Show success message
-            showSuccessMessage();
-            
-            // Reset form
-            contactForm.reset();
-        });
-    }
-    
-    // Booking form submission
-    if (bookingForm) {
-        bookingForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            console.log('Booking form submitted');
-            
-            // Close modal
-            const bookingModal = document.getElementById('bookingModal');
-            bookingModal.classList.remove('active');
-            document.body.style.overflow = 'auto';
-            
-            // Show success message
-            showSuccessMessage();
-            
-            // Reset form
-            bookingForm.reset();
-        });
-    }
-    
-    // Success message display
-    function showSuccessMessage() {
-        successMessage.classList.add('active');
-        
-        setTimeout(() => {
-            successMessage.classList.remove('active');
-        }, 3000);
-    }
-}
-
-// ========== SCROLL ANIMATIONS ==========
-function initScrollAnimations() {
-    // Detect mobile device
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    
-    // Parallax effect on hero (disabled on mobile for performance)
-    const heroBackground = document.querySelector('.hero-background');
-    
-    if (!isMobile && heroBackground) {
-        window.addEventListener('scroll', function() {
-            const scrolled = window.pageYOffset;
-            const parallaxSpeed = 0.5;
-            heroBackground.style.transform = `translateY(${scrolled * parallaxSpeed}px)`;
-        });
-    }
-    
-    // Counter animation for stats
-    const statsObserver = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                animateValue(entry.target);
-                statsObserver.unobserve(entry.target);
-            }
-        });
-    }, { threshold: 0.5 });
-    
-    document.querySelectorAll('.stat-value').forEach(stat => {
-        statsObserver.observe(stat);
-    });
-}
-
-// ========== COUNTER ANIMATION ==========
-function animateValue(element) {
-    const text = element.textContent;
-    const hasPlus = text.includes('+');
-    const hasPercent = text.includes('%');
-    const number = parseInt(text.replace(/\D/g, ''));
-    
-    if (isNaN(number)) return;
-    
-    const duration = 2000;
-    const stepTime = 50;
-    const steps = duration / stepTime;
-    const increment = number / steps;
-    let current = 0;
-    
-    const timer = setInterval(() => {
-        current += increment;
-        if (current >= number) {
-            current = number;
-            clearInterval(timer);
-        }
-        
-        let displayValue = Math.floor(current).toString();
-        if (hasPlus) displayValue += '+';
-        if (hasPercent) displayValue += '%';
-        
-        element.textContent = displayValue;
-    }, stepTime);
-}
-
-// ========== PROPERTY CARD INTERACTIONS ==========
-document.addEventListener('DOMContentLoaded', function() {
-    // Property card hover effects
-    const propertyCards = document.querySelectorAll('.property-card');
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    
-    propertyCards.forEach(card => {
-        const viewDetailsBtn = card.querySelector('.btn-outline');
-        
-        if (viewDetailsBtn) {
-            viewDetailsBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                const propertyTitle = card.querySelector('.property-title').textContent;
-                console.log('Viewing details for:', propertyTitle);
-                
-                // You can add navigation to property detail page here
-                alert(`Property Details:\n${propertyTitle}\n\nThis would navigate to the property detail page.`);
-            });
-        }
-        
-        // Add touch feedback on mobile
-        if (isMobile) {
-            card.addEventListener('touchstart', function() {
-                this.style.transition = 'transform 0.1s';
-            });
-            
-            card.addEventListener('touchend', function() {
-                this.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
-            });
-        }
-    });
-    
-    // Off-plan card interactions
-    const offPlanCards = document.querySelectorAll('.off-plan-card');
-    
-    offPlanCards.forEach(card => {
-        const learnMoreBtn = card.querySelector('.btn-primary');
-        
-        if (learnMoreBtn) {
-            learnMoreBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                const projectTitle = card.querySelector('h3').textContent;
-                console.log('Learning more about:', projectTitle);
-                
-                // You can add navigation to project detail page here
-                alert(`Off-Plan Project:\n${projectTitle}\n\nThis would navigate to the project detail page.`);
-            });
-        }
-        
-        // Add touch feedback on mobile
-        if (isMobile) {
-            card.addEventListener('touchstart', function() {
-                this.style.transition = 'transform 0.1s';
-            });
-            
-            card.addEventListener('touchend', function() {
-                this.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
-            });
-        }
+        renderListings();
     });
 });
 
-// ========== IMAGE SLIDER (Simple Implementation) ==========
-function initImageSlider() {
-    const sliderBtns = document.querySelectorAll('.slider-btn');
-    
-    sliderBtns.forEach(btn => {
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            e.preventDefault();
-            
-            const direction = this.classList.contains('prev') ? 'previous' : 'next';
-            console.log('Slider navigation:', direction);
-            
-            // Add your image slider logic here
-            // This is a placeholder for demonstration
-        });
-    });
-}
+showAll.addEventListener("click", () => {
+    expanded = true;
+    renderListings();
+    listingGrid.querySelectorAll("[data-listing]")[3]?.focus();
+});
 
-// Initialize slider
-document.addEventListener('DOMContentLoaded', initImageSlider);
-
-// ========== PHONE NUMBER FORMATTING ==========
-const phoneInputs = document.querySelectorAll('input[type="tel"]');
-
-phoneInputs.forEach(input => {
-    input.addEventListener('input', function(e) {
-        // Remove all non-numeric characters
-        let value = e.target.value.replace(/\D/g, '');
-        
-        // Format: +971 50 123 4567
-        if (value.length > 0) {
-            if (!value.startsWith('971')) {
-                value = '971' + value;
-            }
-        }
-        
-        // Limit length
-        if (value.length > 12) {
-            value = value.substring(0, 12);
-        }
-        
-        e.target.value = value;
+document.querySelectorAll("[data-clear-filters]").forEach(button => {
+    button.addEventListener("click", () => {
+        searchForm.reset();
+        category = "all";
+        expanded = false;
+        renderListings();
+        scrollToListings();
     });
 });
 
-// ========== LOADING ANIMATION ==========
-window.addEventListener('load', function() {
-    // Add a fade-in effect for the page
-    document.body.style.opacity = '0';
-    setTimeout(() => {
-        document.body.style.transition = 'opacity 0.5s ease';
-        document.body.style.opacity = '1';
-    }, 100);
-});
-
-// ========== MICRO-INTERACTIONS ==========
-// Add ripple effect to buttons
-document.addEventListener('DOMContentLoaded', function() {
-    const buttons = document.querySelectorAll('.btn-primary, .btn-secondary, .btn-outline');
-    
-    buttons.forEach(button => {
-        button.addEventListener('click', function(e) {
-            const ripple = document.createElement('span');
-            const rect = this.getBoundingClientRect();
-            const size = Math.max(rect.width, rect.height);
-            const x = e.clientX - rect.left - size / 2;
-            const y = e.clientY - rect.top - size / 2;
-            
-            ripple.style.width = ripple.style.height = size + 'px';
-            ripple.style.left = x + 'px';
-            ripple.style.top = y + 'px';
-            ripple.classList.add('ripple');
-            
-            this.appendChild(ripple);
-            
-            setTimeout(() => {
-                ripple.remove();
-            }, 600);
+document.querySelectorAll("[data-neighborhood]").forEach(button => {
+    button.addEventListener("click", () => {
+        selectedNeighborhood = button.dataset.neighborhood;
+        const neighborhood = neighborhoods[selectedNeighborhood];
+        document.querySelector("#neighborhood-description").textContent = neighborhood.description;
+        const query = encodeURIComponent(`${neighborhood.name}, TX`);
+        document.querySelector("#neighborhood-map").href = `https://www.google.com/maps/search/?api=1&query=${query}`;
+        document.querySelectorAll("[data-neighborhood]").forEach(option => {
+            option.setAttribute("aria-pressed", String(option === button));
         });
     });
 });
 
-// Add ripple styles dynamically
-const style = document.createElement('style');
-style.textContent = `
-    .btn-primary, .btn-secondary, .btn-outline {
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .ripple {
-        position: absolute;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.5);
-        transform: scale(0);
-        animation: ripple-animation 0.6s ease-out;
-        pointer-events: none;
-    }
-    
-    @keyframes ripple-animation {
-        to {
-            transform: scale(4);
-            opacity: 0;
-        }
-    }
-`;
-document.head.appendChild(style);
-
-// ========== CONSOLE WELCOME MESSAGE ==========
-console.log('%c🏆 Elite Gulf Properties', 'font-size: 24px; font-weight: bold; color: #D4AF37;');
-console.log('%cLuxury Real Estate Platform', 'font-size: 14px; color: #0A1628;');
-console.log('%c© 2026 Elite Gulf Properties. All rights reserved.', 'font-size: 12px; color: #6C757D;');
-
-// ========== PERFORMANCE MONITORING ==========
-if ('performance' in window) {
-    window.addEventListener('load', function() {
-        setTimeout(() => {
-            const perfData = window.performance.timing;
-            const pageLoadTime = perfData.loadEventEnd - perfData.navigationStart;
-            console.log(`Page load time: ${pageLoadTime}ms`);
-        }, 0);
+function connectListingLink(selector, filterListings) {
+    document.querySelector(selector).addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        searchForm.reset();
+        category = "all";
+        expanded = true;
+        filterListings();
+        renderListings();
     });
 }
+connectListingLink("#neighborhood-homes", () => { locationFilter.value = selectedNeighborhood; });
+connectListingLink("#browse-new", () => { category = "new"; });
+document.querySelector("#new-grid").innerHTML = listings.filter(listing => listing.category === "new").map(listingCard).join("");
 
-// ========== EXPORT FUNCTIONS (if using modules) ==========
-// export { initNavbar, initFilters, initModal, initForms, initScrollAnimations };
+function showProperty(listing, opener) {
+    let photoIndex = 0;
+    propertyDetail.innerHTML = `
+        <div class="detail-gallery">
+            <img width="1200" height="800" alt="">
+            <div class="gallery-controls" role="group" aria-label="Property images">
+                <button type="button" data-step="-1" aria-label="Previous image">←</button>
+                <span role="status"></span>
+                <button type="button" data-step="1" aria-label="Next image">→</button>
+            </div>
+        </div>
+        <div class="dialog-content detail-body">
+            <p class="eyebrow"><span></span> ${categoryLabels[listing.category]} · ${neighborhoods[listing.location].name}, TX</p>
+            <h2 id="property-dialog-title">${listing.name}</h2>
+            <p class="listing-price">${priceLabel(listing)}</p>
+            <p class="listing-facts">${listingFacts(listing)}</p>
+            <p>${listing.description}</p>
+            <p class="form-note">Sample listing with illustrative photography.</p>
+            <button type="button" class="button button-primary" id="property-tour">Request a tour <span aria-hidden="true">↗</span></button>
+        </div>`;
+
+    const image = propertyDetail.querySelector("img");
+    const counter = propertyDetail.querySelector(".gallery-controls span");
+    function renderPhoto() {
+        const photo = listing.images[photoIndex];
+        image.alt = photo.alt;
+        image.src = `assets/${photo.file}.jpg`;
+        counter.textContent = `${photoIndex + 1} / ${listing.images.length}`;
+    }
+    renderPhoto();
+
+    propertyDetail.querySelectorAll("[data-step]").forEach(button => {
+        button.addEventListener("click", () => {
+            const length = listing.images.length;
+            photoIndex = (photoIndex + Number(button.dataset.step) + length) % length;
+            renderPhoto();
+        });
+    });
+    propertyDetail.querySelector("#property-tour").addEventListener("click", () => {
+        propertyDialog.close();
+        openBooking(listing.name, opener);
+    });
+    propertyDialog.scrollTop = 0;
+    propertyDialog.showModal();
+}
+
+document.querySelectorAll(".listing-grid").forEach(grid => {
+    grid.addEventListener("click", event => {
+        const button = event.target.closest("[data-listing]");
+        if (!button) return;
+        const listing = listings.find(item => item.id === button.dataset.listing);
+        showProperty(listing, button);
+    });
+});
+
+bookingProperty.replaceChildren(
+    new Option("Select a property", ""),
+    ...listings.map(listing => new Option(listing.name)),
+    new Option("I'm still deciding")
+);
+
+function openBooking(property = "", opener) {
+    returnAfterBooking = opener;
+    bookingProperty.value = property;
+    const today = new Date();
+    const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    bookingForm.elements.date.min = localDate;
+    bookingForm.querySelector(".form-status").hidden = true;
+    bookingDialog.scrollTop = 0;
+    bookingDialog.showModal();
+}
+bookingDialog.addEventListener("close", () => {
+    returnAfterBooking?.focus({ preventScroll: true });
+    returnAfterBooking = undefined;
+});
+document.querySelectorAll("[data-booking]").forEach(button => {
+    button.addEventListener("click", () => openBooking("", button));
+});
+document.querySelector("[data-privacy]").addEventListener("click", () => {
+    document.querySelector("#privacy-dialog").showModal();
+});
+
+document.querySelectorAll("[data-agent]").forEach(link => {
+    link.addEventListener("click", () => {
+        document.querySelector("#contact-agent-label").hidden = false;
+        contactForm.elements.agent.value = link.dataset.agent;
+        contactForm.elements.interest.value = "Talking to an agent";
+    });
+});
+contactForm.elements.interest.addEventListener("change", () => {
+    if (contactForm.elements.interest.value !== "Talking to an agent") {
+        contactForm.elements.agent.value = "";
+        document.querySelector("#contact-agent-label").hidden = true;
+    }
+});
+
+const fieldLabels = {
+    name: "Full name", email: "Email", phone: "Phone", interest: "Interest",
+    agent: "Agent", message: "Message", property: "Property", date: "Preferred date"
+};
+document.querySelectorAll("[data-draft-form]").forEach(form => {
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        const status = form.querySelector(".form-status");
+        const fields = [...new FormData(form)].map(([key, value]) => [key, value.trim()]);
+        const blankRequired = fields.find(([key, value]) => form.elements[key].required && !value);
+        if (blankRequired) {
+            const input = form.elements[blankRequired[0]];
+            input.value = "";
+            input.reportValidity();
+            return;
+        }
+
+        const heading = form.dataset.draftForm;
+        const lines = fields.filter(([, value]) => value).map(([key, value]) => `${fieldLabels[key]}: ${value}`);
+        const contents = [`Good Acre Realty | ${heading} draft`, "", ...lines, "", "Generated locally by the Good Acre Realty demo."].join("\n");
+        const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
+        const download = document.createElement("a");
+        download.href = url;
+        download.download = `good-acre-${heading.toLowerCase().replaceAll(" ", "-")}.txt`;
+        document.body.append(download);
+        download.click();
+        download.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        status.textContent = "Your draft is ready. Check your browser downloads.";
+        status.hidden = false;
+    });
+});
+
+function closeMenu() {
+    menuToggle.setAttribute("aria-expanded", "false");
+}
+menuToggle.addEventListener("click", () => {
+    menuToggle.setAttribute("aria-expanded", String(menuToggle.getAttribute("aria-expanded") !== "true"));
+});
+siteNav.addEventListener("click", event => {
+    if (!event.target.closest("a")) return;
+    const menuWasOpen = menuToggle.getAttribute("aria-expanded") === "true";
+    closeMenu();
+    if (menuWasOpen) menuToggle.focus({ preventScroll: true });
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menuToggle.getAttribute("aria-expanded") === "true") {
+        closeMenu();
+        menuToggle.focus();
+    }
+});
+window.matchMedia("(max-width: 760px)").addEventListener("change", closeMenu);
+
+renderListings();
