@@ -77,6 +77,11 @@ const priceFilter = document.querySelector("#price-filter");
 const categoryButtons = document.querySelectorAll("[data-category]");
 const listingGrid = document.querySelector("#listing-grid");
 const resultCount = document.querySelector("#result-count");
+const visibleCount = document.querySelector("#visible-count");
+const savedFilter = document.querySelector("#saved-filter");
+const savedCount = document.querySelector("#saved-count");
+const saveStatus = document.querySelector("#save-status");
+const sortListings = document.querySelector("#sort-listings");
 const showAll = document.querySelector("#show-all");
 const clearFilters = document.querySelector("#clear-filters");
 const emptyState = document.querySelector("#empty-state");
@@ -88,9 +93,13 @@ const bookingProperty = document.querySelector("#booking-property");
 const contactForm = document.querySelector("#contact-form");
 const menuToggle = document.querySelector(".menu-toggle");
 const siteNav = document.querySelector("#site-nav");
+const mortgageForm = document.querySelector("#mortgage-form");
+const savedKey = "good-acre-saved-homes";
+const savedHomes = readSavedHomes();
 
 let category = "all";
 let expanded = false;
+let savedOnly = false;
 let selectedNeighborhood = "west-lake-hills";
 let returnAfterBooking;
 
@@ -103,6 +112,15 @@ function listingFacts(listing) {
     return `<span>${listing.beds} beds</span><span>${listing.baths} ${bathLabel}</span><span>${numbers.format(listing.area)} sq ft</span>`;
 }
 
+function readSavedHomes() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(savedKey));
+        return new Set(Array.isArray(stored) ? stored.filter(id => listings.some(listing => listing.id === id)) : []);
+    } catch {
+        return new Set();
+    }
+}
+
 function listingCard(listing) {
     const photo = listing.images[0];
     return `
@@ -110,6 +128,7 @@ function listingCard(listing) {
             <div class="listing-image">
                 <img src="assets/${photo.file}.jpg" alt="${photo.alt}" width="1200" height="800" loading="lazy">
                 <span class="badge" data-kind="${listing.category}">${categoryLabels[listing.category]}</span>
+                <button type="button" class="save-home" data-save="${listing.id}" aria-label="Save ${listing.name}" aria-pressed="${savedHomes.has(listing.id)}"><span aria-hidden="true">${savedHomes.has(listing.id) ? "♥" : "♡"}</span></button>
             </div>
             <div class="listing-body">
                 <p class="listing-price">${priceLabel(listing)}</p>
@@ -125,25 +144,43 @@ function renderListings() {
     const range = priceRanges[priceFilter.value];
     const location = locationFilter.value;
     const type = typeFilter.value;
-    const filtered = category !== "all" || Boolean(location || type || range);
+    const filtered = savedOnly || category !== "all" || Boolean(location || type || range);
     const matches = listings.filter(listing => {
         const matchesPrice = !range || ((listing.category === "rent") === range.rental &&
             listing.price >= range.min && listing.price < range.max);
         return matchesPrice && (category === "all" || category === listing.category) &&
-            (!location || location === listing.location) && (!type || type === listing.type);
+            (!location || location === listing.location) && (!type || type === listing.type) &&
+            (!savedOnly || savedHomes.has(listing.id));
     });
-    const visible = filtered || expanded ? matches : matches.slice(0, 3);
+    const sort = sortListings.value;
+    if (sort === "area") {
+        matches.sort((first, second) => second.area - first.area);
+    } else if (sort !== "featured") {
+        const direction = sort === "low" ? 1 : -1;
+        matches.sort((first, second) => Number(first.category === "rent") - Number(second.category === "rent") ||
+            direction * (first.price - second.price));
+    }
+    const visible = filtered || expanded || sort !== "featured" ? matches : matches.slice(0, 3);
 
     listingGrid.innerHTML = visible.map(listingCard).join("");
     emptyState.hidden = matches.length !== 0;
+    const emptySaved = savedOnly && savedHomes.size === 0;
+    document.querySelector("#empty-title").textContent = emptySaved ? "No saved homes yet." : "No homes match these filters.";
+    document.querySelector("#empty-description").textContent = emptySaved
+        ? "Select the heart on a property to save it here." : "Try another neighborhood, property type, or price range.";
+    emptyState.querySelector("button").textContent = emptySaved ? "Browse all homes" : "Clear filters";
     showAll.hidden = filtered || expanded || matches.length <= visible.length;
     clearFilters.hidden = !filtered || matches.length === 0;
     resultCount.textContent = visible.length === matches.length
         ? `${matches.length} ${matches.length === 1 ? "home" : "homes"} found.`
         : `Showing ${visible.length} of ${matches.length} homes.`;
+    visibleCount.textContent = resultCount.textContent;
+    savedFilter.setAttribute("aria-pressed", String(savedOnly));
+    savedCount.textContent = savedHomes.size;
     categoryButtons.forEach(button => {
         button.setAttribute("aria-pressed", String(button.dataset.category === category));
     });
+    animateListingCards(listingGrid);
 }
 
 function scrollToListings() {
@@ -155,10 +192,20 @@ function scrollToListings() {
 searchForm.addEventListener("submit", event => {
     event.preventDefault();
     category = "all";
+    savedOnly = false;
     expanded = true;
     renderListings();
     scrollToListings();
 });
+
+savedFilter.addEventListener("click", () => {
+    savedOnly = !savedOnly;
+    searchForm.reset();
+    category = "all";
+    expanded = false;
+    renderListings();
+});
+sortListings.addEventListener("change", renderListings);
 
 categoryButtons.forEach(button => {
     button.addEventListener("click", () => {
@@ -181,7 +228,9 @@ showAll.addEventListener("click", () => {
 document.querySelectorAll("[data-clear-filters]").forEach(button => {
     button.addEventListener("click", () => {
         searchForm.reset();
+        sortListings.value = "featured";
         category = "all";
+        savedOnly = false;
         expanded = false;
         renderListings();
         scrollToListings();
@@ -206,6 +255,7 @@ function connectListingLink(selector, filterListings) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         searchForm.reset();
         category = "all";
+        savedOnly = false;
         expanded = true;
         filterListings();
         renderListings();
@@ -233,7 +283,10 @@ function showProperty(listing, opener) {
             <p class="listing-facts">${listingFacts(listing)}</p>
             <p>${listing.description}</p>
             <p class="form-note">Sample listing with illustrative photography.</p>
-            <button type="button" class="button button-primary" id="property-tour">Request a tour <span aria-hidden="true">↗</span></button>
+            <div class="detail-actions">
+                <button type="button" class="button button-primary" id="property-tour">Request a tour <span aria-hidden="true">↗</span></button>
+                ${listing.category === "rent" ? "" : '<button type="button" class="button button-outline" id="property-estimate">Estimate payments <span aria-hidden="true">↗</span></button>'}
+            </div>
         </div>`;
 
     const image = propertyDetail.querySelector("img");
@@ -257,18 +310,59 @@ function showProperty(listing, opener) {
         propertyDialog.close();
         openBooking(listing.name, opener);
     });
+    propertyDetail.querySelector("#property-estimate")?.addEventListener("click", () => {
+        propertyDialog.close();
+        mortgageForm.elements.homePrice.value = listing.price;
+        updateMortgage(true);
+        document.querySelector("#mortgage-heading").focus({ preventScroll: true });
+        document.querySelector("#mortgage").scrollIntoView({ block: "start" });
+    });
     propertyDialog.scrollTop = 0;
     propertyDialog.showModal();
 }
 
 document.querySelectorAll(".listing-grid").forEach(grid => {
     grid.addEventListener("click", event => {
+        const save = event.target.closest("[data-save]");
+        if (save) {
+            toggleSavedHome(save);
+            return;
+        }
         const button = event.target.closest("[data-listing]");
         if (!button) return;
         const listing = listings.find(item => item.id === button.dataset.listing);
         showProperty(listing, button);
     });
 });
+
+function toggleSavedHome(button) {
+    const id = button.dataset.save;
+    const index = [...listingGrid.querySelectorAll("[data-save]")].indexOf(button);
+    if (!savedHomes.delete(id)) savedHomes.add(id);
+    let persistent = true;
+    try {
+        localStorage.setItem(savedKey, JSON.stringify([...savedHomes]));
+    } catch {
+        persistent = false;
+    }
+    const saved = savedHomes.has(id);
+    const name = listings.find(listing => listing.id === id).name;
+    saveStatus.textContent = saved
+        ? `${name} saved${persistent ? "." : " for this visit."}`
+        : `${name} removed from saved homes.`;
+    if (savedOnly && !saved) {
+        renderListings();
+        if (index >= 0) {
+            const remaining = listingGrid.querySelectorAll("[data-save]");
+            (remaining[Math.min(index, remaining.length - 1)] ?? savedFilter).focus();
+        }
+    }
+    document.querySelectorAll(`[data-save="${id}"]`).forEach(control => {
+        control.setAttribute("aria-pressed", String(saved));
+        control.firstElementChild.textContent = saved ? "♥" : "♡";
+    });
+    savedCount.textContent = savedHomes.size;
+}
 
 bookingProperty.replaceChildren(
     new Option("Select a property", ""),
@@ -365,4 +459,71 @@ document.addEventListener("keydown", event => {
 });
 window.matchMedia("(max-width: 760px)").addEventListener("change", closeMenu);
 
+const dollarCents = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+function updateMortgage(announce = false) {
+    const valid = mortgageForm.checkValidity();
+    document.querySelector("#mortgage-invalid").hidden = valid;
+    if (!valid) return;
+    const values = new FormData(mortgageForm);
+    const homePrice = Number(values.get("homePrice"));
+    const downPercent = Number(values.get("downPercent"));
+    const downPayment = homePrice * downPercent / 100;
+    const loanAmount = homePrice - downPayment;
+    const monthlyRate = Number(values.get("annualRate")) / 1200;
+    const payments = Number(values.get("loanYears")) * 12;
+    const principal = monthlyRate === 0 ? loanAmount / payments :
+        loanAmount * monthlyRate / -Math.expm1(-payments * Math.log1p(monthlyRate));
+    const breakdown = {
+        principal,
+        tax: Number(values.get("propertyTax")) / 12,
+        insurance: Number(values.get("insurance")) / 12,
+        hoa: Number(values.get("hoa")),
+        mi: loanAmount ? Number(values.get("mortgageInsurance")) : 0
+    };
+    const cents = Object.fromEntries(Object.entries(breakdown).map(([key, value]) => [key, Math.round(value * 100)]));
+    const total = Object.values(cents).reduce((sum, value) => sum + value, 0);
+    for (const [key, value] of Object.entries(cents)) {
+        document.querySelector(`#mortgage-${key}`).textContent = dollarCents.format(value / 100);
+        document.querySelector(`[data-bar="${key}"]`).style.flexBasis = total ? `${100 * value / total}%` : "0%";
+    }
+    document.querySelector("#mortgage-total").textContent = dollarCents.format(total / 100);
+    document.querySelector("#mortgage-loan").textContent = dollarCents.format(loanAmount);
+    document.querySelector("#mortgage-down").textContent = dollarCents.format(downPayment);
+    document.querySelector("#mortgage-mi-note").hidden = downPercent >= 20 || breakdown.mi > 0;
+    if (announce) document.querySelector("#mortgage-status").textContent = `Estimated housing cost: ${dollarCents.format(total / 100)} per month.`;
+}
+
+mortgageForm.addEventListener("input", () => updateMortgage());
+mortgageForm.addEventListener("submit", event => {
+    event.preventDefault();
+    updateMortgage(true);
+    if (window.matchMedia("(max-width: 760px)").matches) {
+        const results = document.querySelector("#mortgage-result-title");
+        results.focus({ preventScroll: true });
+        document.querySelector(".mortgage-results").scrollIntoView({ block: "start" });
+    }
+});
+mortgageForm.addEventListener("reset", () => queueMicrotask(() => updateMortgage(true)));
+updateMortgage();
+
+function animateListingCards(grid) {
+    grid.querySelectorAll(".listing-card").forEach((card, index) => {
+        card.style.setProperty("--motion-delay", `${Math.min(index, 5) * 55}ms`);
+        card.classList.add("listing-enter");
+    });
+}
+
+if ("IntersectionObserver" in window) {
+    const reveals = document.querySelectorAll(".section-heading, .neighborhood-image, .neighborhood-content, .team-layout > *, .approach-grid, .mortgage-layout, .faq > *, .contact-layout > *, .footer-grid");
+    const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add("section-enter");
+            observer.unobserve(entry.target);
+        }
+    }, { threshold: 0.12 });
+    reveals.forEach(element => observer.observe(element));
+}
+animateListingCards(document.querySelector("#new-grid"));
 renderListings();

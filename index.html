@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Explore sample Austin, Texas homes for sale and rent, new construction, and neighborhood guides from Good Acre Realty.">
+    <meta name="description" content="Explore sample Austin, Texas homes for sale and rent, save your shortlist, and estimate monthly payments with Good Acre Realty.">
     <meta name="theme-color" content="#f7f6f0">
     <title>Good Acre Realty | Austin, Texas Real Estate</title>
     <link rel="icon" href="assets/favicon.png" type="image/png">
@@ -23,6 +23,7 @@
                 <a href="#locations">Neighborhoods</a>
                 <a href="#off-plan">New Construction</a>
                 <a href="#agents">Our Team</a>
+                <a href="#mortgage">Mortgage Calculator</a>
                 <a class="button nav-cta" href="#contact">Let's Talk <span aria-hidden="true">↗</span></a>
             </nav>
         </div>
@@ -95,11 +96,24 @@
                     <button type="button" data-category="new" aria-pressed="false">New builds</button>
                 </div>
             </div>
+            <div class="listing-toolbar">
+                <p id="visible-count"></p>
+                <button class="button button-outline saved-filter" type="button" aria-pressed="false" id="saved-filter"><span aria-hidden="true">♡</span> Saved homes <span id="saved-count">0</span></button>
+                <label for="sort-listings">Sort by
+                    <select id="sort-listings" title="Purchase prices and monthly rents are sorted separately">
+                        <option value="featured">Featured</option>
+                        <option value="low">Price: low to high</option>
+                        <option value="high">Price: high to low</option>
+                        <option value="area">Most square footage</option>
+                    </select>
+                </label>
+            </div>
             <p class="sr-only" id="result-count" role="status"></p>
+            <p class="sr-only" id="save-status" role="status"></p>
             <div class="listing-grid" id="listing-grid"></div>
             <div id="empty-state" class="empty-state" hidden>
-                <h3>No homes match these filters.</h3>
-                <p>Try another neighborhood, property type, or price range.</p>
+                <h3 id="empty-title">No homes match these filters.</h3>
+                <p id="empty-description">Try another neighborhood, property type, or price range.</p>
                 <button class="button button-outline" type="button" data-clear-filters>Clear filters</button>
             </div>
             <div class="listing-actions">
@@ -169,6 +183,78 @@
             </div>
         </section>
 
+        <section class="mortgage section" id="mortgage" aria-labelledby="mortgage-heading">
+            <div class="wrap">
+                <div class="section-heading">
+                    <p class="eyebrow"><span></span> PLAN YOUR PURCHASE</p>
+                    <h2 id="mortgage-heading" tabindex="-1">Mortgage calculator</h2>
+                    <p>Estimate your monthly housing cost in USD for a fixed-rate mortgage.</p>
+                </div>
+                <div class="mortgage-layout">
+                    <form class="mortgage-form inquiry-form" id="mortgage-form" aria-describedby="mortgage-note">
+                        <div class="form-row">
+                            <label>Home price ($)<input name="homePrice" type="number" min="1" max="100000000" step="0.01" value="685000" required inputmode="decimal"></label>
+                            <label>Down payment (%)<input name="downPercent" type="number" min="0" max="100" step="0.01" value="20" required inputmode="decimal"></label>
+                        </div>
+                        <div class="form-row">
+                            <label>Annual interest rate (%)<input name="annualRate" type="number" min="0" max="100" step="0.01" value="6.5" required inputmode="decimal"></label>
+                            <label>Loan term<select name="loanYears"><option value="10">10 years</option><option value="15">15 years</option><option value="20">20 years</option><option value="30" selected>30 years</option></select></label>
+                        </div>
+                        <div class="form-row">
+                            <label>Annual property tax ($)<input name="propertyTax" type="number" min="0" max="10000000" step="0.01" placeholder="0" inputmode="decimal"></label>
+                            <label>Annual home insurance ($)<input name="insurance" type="number" min="0" max="10000000" step="0.01" placeholder="0" inputmode="decimal"></label>
+                        </div>
+                        <div class="form-row">
+                            <label>Monthly HOA dues ($)<input name="hoa" type="number" min="0" max="1000000" step="0.01" placeholder="0" inputmode="decimal"></label>
+                            <label>Monthly mortgage insurance ($)<input name="mortgageInsurance" type="number" min="0" max="1000000" step="0.01" placeholder="0" inputmode="decimal"></label>
+                        </div>
+                        <div class="mortgage-actions">
+                            <button class="button button-primary" type="submit">Calculate estimate <span aria-hidden="true">↗</span></button>
+                            <button class="text-button" type="reset">Reset example</button>
+                        </div>
+                        <p id="mortgage-note" class="form-note">Example rate only. Enter your own rate and costs. Blank costs count as $0.</p>
+                    </form>
+                    <aside class="mortgage-results" aria-labelledby="mortgage-result-title">
+                        <h3 id="mortgage-result-title" tabindex="-1">Estimated monthly housing cost</h3>
+                        <p class="mortgage-total"><span id="mortgage-total">—</span><small> / month</small></p>
+                        <p class="sr-only" id="mortgage-status" role="status"></p>
+                        <p class="form-note" id="mortgage-invalid" hidden>Check the highlighted input to update this estimate.</p>
+                        <div class="payment-bar" aria-hidden="true">
+                            <span data-bar="principal"></span><span data-bar="tax"></span><span data-bar="insurance"></span><span data-bar="hoa"></span><span data-bar="mi"></span>
+                        </div>
+                        <dl class="mortgage-breakdown">
+                            <div><dt><span class="payment-dot" data-part="principal"></span>Principal and interest</dt><dd id="mortgage-principal">—</dd></div>
+                            <div><dt><span class="payment-dot" data-part="tax"></span>Property tax</dt><dd id="mortgage-tax">—</dd></div>
+                            <div><dt><span class="payment-dot" data-part="insurance"></span>Home insurance</dt><dd id="mortgage-insurance">—</dd></div>
+                            <div><dt><span class="payment-dot" data-part="hoa"></span>HOA dues</dt><dd id="mortgage-hoa">—</dd></div>
+                            <div><dt><span class="payment-dot" data-part="mi"></span>Mortgage insurance</dt><dd id="mortgage-mi">—</dd></div>
+                        </dl>
+                        <dl class="mortgage-loan">
+                            <div><dt>Loan amount</dt><dd id="mortgage-loan">—</dd></div>
+                            <div><dt>Down payment</dt><dd id="mortgage-down">—</dd></div>
+                        </dl>
+                        <p class="form-note" id="mortgage-mi-note" hidden>Check whether your loan requires mortgage insurance and enter the amount your lender quotes.</p>
+                        <p class="form-note">For planning only. Closing costs, maintenance, and utilities are excluded.</p>
+                        <noscript><p>Enable JavaScript to calculate a mortgage estimate.</p></noscript>
+                    </aside>
+                </div>
+            </div>
+        </section>
+
+        <section class="section wrap faq" id="buyer-faq" aria-labelledby="faq-heading">
+            <div>
+                <p class="eyebrow"><span></span> BUYER QUESTIONS</p>
+                <h2 id="faq-heading">Before you tour.</h2>
+                <p>Answers to common questions when comparing Austin homes.</p>
+            </div>
+            <div class="faq-list">
+                <details><summary>Can I estimate payments for a specific home?</summary><p>Yes. Open a sale or new-build listing and choose “Estimate payments” to start with its asking price. You can then change the rate, down payment, and other costs.</p></details>
+                <details><summary>What should I ask about a new build?</summary><p>Ask about the expected completion date, what comes with the base price, and which upgrades or lot premiums change the total.</p></details>
+                <details><summary>What should I check before touring a rental?</summary><p>Ask about the move-in date, lease length, deposits, utilities, parking, and pet rules so you can compare the full cost and terms.</p></details>
+                <details><summary>How do saved homes work?</summary><p>Use the heart on a listing to save it, then select “Saved homes” above the results. The list is stored in this browser when local storage is available.</p></details>
+            </div>
+        </section>
+
         <section class="contact section" id="contact" aria-labelledby="contact-heading">
             <div class="wrap contact-layout">
                 <div>
@@ -213,11 +299,13 @@
                     <a href="#properties">Properties</a>
                     <a href="#locations">Neighborhoods</a>
                     <a href="#off-plan">New Construction</a>
+                    <a href="#mortgage">Mortgage Calculator</a>
                 </nav>
                 <nav aria-label="Company">
                     <h2>Company</h2>
                     <a href="#agents">Our Team</a>
                     <a href="#about">Our Approach</a>
+                    <a href="#buyer-faq">Buyer FAQ</a>
                     <a href="#contact">Contact</a>
                 </nav>
                 <div>
@@ -260,7 +348,7 @@
         <form method="dialog" class="dialog-close"><button type="submit" aria-label="Close privacy information">×</button></form>
         <div class="dialog-content">
             <h2 id="privacy-title">Demo privacy</h2>
-            <p>Inquiry and tour forms turn the details you enter into a plain-text download on your device. The site does not send those entries to a server or save them in browser storage. The map link opens Google Maps in a new tab.</p>
+            <p>Inquiry and tour forms turn your entries into a text download on your device. This browser can store saved listing IDs to restore your shortlist. Mortgage inputs and form entries stay on your device. The map link opens Google Maps in a new tab.</p>
         </div>
     </dialog>
 </body>

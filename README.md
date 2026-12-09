@@ -15,10 +15,14 @@ Then open http://localhost:8000.
 ## Try the demo
 
 - Search by neighborhood, property type, and price. The listings also have tabs for sales, rentals, and new construction.
+- Save homes with the heart button and open **Saved homes** to see your shortlist. Saved listing IDs stay in this browser when local storage is available.
+- Sort by price or square footage. Price sorting groups purchase listings first and monthly rentals second.
 - Open a property to browse its gallery. Choose **Request a tour** to preselect that property in the tour form.
+- Estimate a monthly fixed-rate mortgage payment in USD. Choose **Estimate payments** from a sale or new-build listing to prefill the home price. Enter known taxes, insurance, and association dues to include them in your estimate.
 - Switch neighborhoods to see local descriptions, browse matching homes, or open Google Maps.
 - Choose an agent from **Our Team** to prefill the contact form.
 - Submit a completed inquiry or tour form to download a text draft. The forms run locally and have no server, lead delivery, or appointment scheduling.
+- Read the buyer FAQ for common questions about tours, saved homes, and new construction. The site's motion effects respect the browser's reduced-motion preference.
 
 ## Customize
 
